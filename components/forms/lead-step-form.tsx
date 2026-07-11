@@ -2,8 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, Mail, MessageCircle, UserRound } from "lucide-react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { formatPhone } from "@/lib/utils";
 import { wizardLeadSchema, type WizardLeadInput } from "@/lib/validations";
@@ -30,10 +32,12 @@ export function LeadStepForm({
     defaultValues: {
       name: defaultValues?.name ?? "",
       phone: defaultValues?.phone ?? "",
-      email: defaultValues?.email ?? ""
+      email: defaultValues?.email ?? "",
+      consentAccepted: defaultValues?.consentAccepted ?? false
     }
   });
   const phoneValue = watch("phone");
+  const consentAccepted = watch("consentAccepted");
 
   function handlePhoneChange(value: string) {
     setValue("phone", formatPhone(value), {
@@ -91,6 +95,38 @@ export function LeadStepForm({
             O WhatsApp ajuda nossa equipe a conversar sobre o melhor plano para
             o seu objetivo.
           </div>
+        </div>
+
+        <div className="rounded-md border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700 lg:col-span-3">
+          <label className="flex items-start gap-3">
+            <Checkbox
+              checked={consentAccepted}
+              onCheckedChange={(checked) =>
+                setValue("consentAccepted", checked === true, {
+                  shouldDirty: true,
+                  shouldValidate: true
+                })
+              }
+              className="mt-1"
+            />
+            <span>
+              Li e aceito a{" "}
+              <Link
+                href="/privacidade"
+                target="_blank"
+                className="font-semibold text-si-blue underline-offset-4 hover:underline"
+              >
+                Política de Privacidade
+              </Link>
+              . Autorizo o uso dos meus dados para envio da simulação, do
+              relatório e para contato consultivo da SI Consórcios.
+            </span>
+          </label>
+          {errors.consentAccepted?.message ? (
+            <span className="mt-2 block text-xs text-red-600">
+              {errors.consentAccepted.message}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row lg:col-span-3">

@@ -28,11 +28,13 @@ const benefits = [
 ];
 
 type WizardStep = "home" | "lead" | "simulation" | "results";
+type ReportStatus = "idle" | "sending" | "success" | "error";
 
 export default function HomePage() {
   const [step, setStep] = useState<WizardStep>("home");
   const [lead, setLead] = useState<WizardLeadInput | null>(null);
   const [result, setResult] = useState<ComparisonResult | null>(null);
+  const [reportStatus, setReportStatus] = useState<ReportStatus>("idle");
   const cards = useMemo(
     () => [
       { icon: <Landmark className="h-5 w-5" />, title: "Consórcio" },
@@ -53,14 +55,38 @@ export default function HomePage() {
   }
 
   function handleSimulation(data: SimulationInput) {
-    setResult(calculateComparison({ ...data, termMonths: FIXED_CONSORTIUM_TERM_MONTHS }));
+    const comparison = calculateComparison({
+      ...data,
+      termMonths: FIXED_CONSORTIUM_TERM_MONTHS
+    });
+
+    setResult(comparison);
     setStep("results");
     window.scrollTo({ top: 0, behavior: "smooth" });
+
+    if (lead) {
+      setReportStatus("sending");
+      fetch("/api/send-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lead,
+          result: comparison
+        })
+      })
+        .then((response) => {
+          setReportStatus(response.ok ? "success" : "error");
+        })
+        .catch(() => {
+          setReportStatus("error");
+        });
+    }
   }
 
   function resetWizard() {
     setStep("home");
     setResult(null);
+    setReportStatus("idle");
   }
 
   return (
@@ -197,7 +223,7 @@ export default function HomePage() {
                 <Button onClick={resetWizard}>Nova simulação</Button>
               </div>
             </div>
-            <ResultsDashboard result={result} lead={lead} />
+            <ResultsDashboard result={result} lead={lead} reportStatus={reportStatus} />
           </div>
         </section>
       ) : null}

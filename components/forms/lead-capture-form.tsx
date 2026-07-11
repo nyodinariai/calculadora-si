@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Mail, MessageCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { financialConfig } from "@/lib/config";
 import type { ComparisonResult } from "@/lib/calculations/types";
@@ -10,17 +10,23 @@ import { formatMonths, formatPercent, formatPhone } from "@/lib/utils";
 
 export function LeadCaptureForm({
   result,
-  lead
+  lead,
+  reportStatus
 }: {
   result: ComparisonResult;
   lead: WizardLeadInput;
+  reportStatus: "idle" | "sending" | "success" | "error";
 }) {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">(
-    "idle"
+    reportStatus
   );
   const [whatsappStatus, setWhatsappStatus] = useState<"idle" | "sending">(
     "idle"
   );
+
+  useEffect(() => {
+    setStatus(reportStatus);
+  }, [reportStatus]);
 
   async function generateReport() {
     setStatus("sending");
@@ -32,14 +38,17 @@ export function LeadCaptureForm({
     };
 
     try {
-      const pdfAttachment = await createPdfReport(reportLead, result);
       const emailResponse = await fetch("/api/send-report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lead: { name: lead.name, phone: lead.phone, email: reportLead.email },
-          result,
-          pdfAttachment
+          lead: {
+            name: lead.name,
+            phone: lead.phone,
+            email: reportLead.email,
+            consentAccepted: lead.consentAccepted
+          },
+          result
         })
       }).catch(() => null);
 
@@ -64,11 +73,11 @@ export function LeadCaptureForm({
             Gostou da simulação?
           </div>
           <h2 className="mt-2 text-2xl font-bold">
-            Receba seu relatório em PDF.
+            Seu relatório em PDF.
           </h2>
           <p className="mt-2 text-sm leading-6 text-[#eef3f4]">
-            O relatório será gerado com os dados de {lead.name} e enviado para
-            sua caixa de entrada.
+            O relatório é enviado automaticamente para {lead.email} assim que a
+            simulação é calculada.
           </p>
           <button
             type="button"
@@ -85,8 +94,8 @@ export function LeadCaptureForm({
           <div>
             <h3 className="text-base font-bold">Relatório da simulação</h3>
             <p className="mt-1 text-sm text-[#eef3f4]">
-              O envio será feito por e-mail e a SI recebe o resumo para preparar
-              uma conversa consultiva.
+              A SI também recebe o resumo da simulação para preparar uma conversa
+              consultiva.
             </p>
           </div>
 
@@ -119,9 +128,14 @@ export function LeadCaptureForm({
             disabled={status === "sending"}
           >
             <Mail className="h-4 w-4" />
-            {status === "sending" ? "Enviando..." : "Enviar relatório por e-mail"}
+            {status === "sending" ? "Enviando..." : "Reenviar relatório por e-mail"}
           </Button>
 
+          {status === "sending" ? (
+            <p className="text-sm text-[#cfd6f3]">
+              Enviando relatório automaticamente para o e-mail informado.
+            </p>
+          ) : null}
           {status === "success" ? (
             <p className="text-sm text-green-200">
               Relatório enviado por e-mail com sucesso.

@@ -19,14 +19,16 @@ import { formatCurrency, formatMonths, formatPercent } from "@/lib/utils";
 
 export function ResultsDashboard({
   result,
-  lead
+  lead,
+  reportStatus
 }: {
   result: ComparisonResult;
   lead: WizardLeadInput;
+  reportStatus: "idle" | "sending" | "success" | "error";
 }) {
   return (
     <section className="grid gap-6" aria-live="polite">
-      <LeadCaptureForm result={result} lead={lead} />
+      <LeadCaptureForm result={result} lead={lead} reportStatus={reportStatus} />
       <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-soft">
         <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
