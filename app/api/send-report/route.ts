@@ -8,6 +8,9 @@ import { financialConfig } from "@/lib/config";
 import { formatCurrency, formatMonths, formatPercent } from "@/lib/utils";
 import { leadSchema } from "@/lib/validations";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const lead = leadSchema.safeParse(body?.lead);
@@ -21,7 +24,11 @@ export async function POST(request: Request) {
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {
-    return NextResponse.json({ ok: true, skipped: "RESEND_API_KEY ausente" });
+    console.error("[send-report] RESEND_API_KEY ausente");
+    return NextResponse.json(
+      { error: "RESEND_API_KEY ausente no ambiente da Vercel" },
+      { status: 500 }
+    );
   }
 
   const resend = new Resend(apiKey);
@@ -35,7 +42,14 @@ export async function POST(request: Request) {
     );
   }
 
-  await Promise.all([
+  console.info("[send-report] Iniciando envio pelo Resend", {
+    leadEmail: maskEmail(lead.data.email),
+    consultantEmail: maskEmail(consultantEmail),
+    attachmentFilename: pdfAttachment.filename,
+    attachmentSize: pdfAttachment.content.length
+  });
+
+  const [clientEmailResult, consultantEmailResult] = await Promise.all([
     resend.emails.send({
       from,
       to: lead.data.email,
@@ -56,7 +70,35 @@ export async function POST(request: Request) {
     })
   ]);
 
-  return NextResponse.json({ ok: true });
+  const clientError = getResendError(clientEmailResult);
+  const consultantError = getResendError(consultantEmailResult);
+
+  if (clientError || consultantError) {
+    console.error("[send-report] Resend retornou erro", {
+      clientError,
+      consultantError
+    });
+
+    return NextResponse.json(
+      {
+        error: "Resend recusou o envio",
+        clientError,
+        consultantError
+      },
+      { status: 502 }
+    );
+  }
+
+  console.info("[send-report] E-mails aceitos pelo Resend", {
+    clientEmailId: getResendId(clientEmailResult),
+    consultantEmailId: getResendId(consultantEmailResult)
+  });
+
+  return NextResponse.json({
+    ok: true,
+    clientEmailId: getResendId(clientEmailResult),
+    consultantEmailId: getResendId(consultantEmailResult)
+  });
 }
 
 async function createPdfAttachment(
@@ -745,6 +787,52 @@ function cellStyle() {
 
 function buttonStyle() {
   return "display:inline-block;background:#0b72d9;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none;font-weight:700;";
+}
+
+function getResendError(result: unknown) {
+  if (!result || typeof result !== "object" || !("error" in result)) {
+    return null;
+  }
+
+  const error = (result as { error?: unknown }).error;
+
+  if (!error) {
+    return null;
+  }
+
+  if (typeof error === "string") {
+    return error;
+  }
+
+  if (typeof error === "object" && "message" in error) {
+    return String((error as { message?: unknown }).message);
+  }
+
+  return "Erro desconhecido do Resend";
+}
+
+function getResendId(result: unknown) {
+  if (!result || typeof result !== "object" || !("data" in result)) {
+    return null;
+  }
+
+  const data = (result as { data?: unknown }).data;
+
+  if (!data || typeof data !== "object" || !("id" in data)) {
+    return null;
+  }
+
+  return String((data as { id?: unknown }).id ?? "");
+}
+
+function maskEmail(email: string) {
+  const [name, domain] = email.split("@");
+
+  if (!name || !domain) {
+    return "***";
+  }
+
+  return `${name.slice(0, 2)}***@${domain}`;
 }
 
 function slugify(value: string) {
