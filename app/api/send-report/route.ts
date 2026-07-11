@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
 
   const resend = new Resend(apiKey);
-  const from = process.env.EMAIL_FROM;
+  const from = normalizeEmailFrom(process.env.EMAIL_FROM);
   const consultantEmail = process.env.SI_CONSULTANT_EMAIL;
 
   if (!from || !consultantEmail) {
@@ -833,6 +833,10 @@ function maskEmail(email: string) {
   }
 
   return `${name.slice(0, 2)}***@${domain}`;
+}
+
+function normalizeEmailFrom(value?: string) {
+  return value?.trim().replace(/^["']|["']$/g, "");
 }
 
 function slugify(value: string) {
